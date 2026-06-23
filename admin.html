@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>管理后台 — 林川集</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%239c2d2d'/%3E%3Ctext x='16' y='24' font-size='20' text-anchor='middle' fill='%23f6f1e4' font-family='serif'%3E林%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600;700&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+  <div class="top-ornament"></div>
+
+  <!-- ===== 登录界面 ===== -->
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-card">
+      <div class="login-seal">林</div>
+      <h1 class="login-title">林川集</h1>
+      <p class="login-sub">管理后台</p>
+
+      <div class="login-input-group">
+        <label class="login-label">密碼</label>
+        <input type="password" class="login-input" id="loginPassword" placeholder="請輸入管理密碼" autofocus>
+        <div class="login-error" id="loginError">密碼不正確，請重試</div>
+      </div>
+
+      <button class="login-btn" id="loginBtn">進入</button>
+
+      <a href="index.html" class="login-back">← 返回博客首頁</a>
+    </div>
+  </div>
+
+  <!-- ===== 后台主界面 ===== -->
+  <div class="admin-layout" id="adminLayout">
+    <!-- 顶部栏 -->
+    <div class="admin-topbar">
+      <div class="admin-topbar-left">
+        <span class="admin-topbar-seal">林</span>
+        <span class="admin-topbar-title">林川集</span>
+        <span class="admin-topbar-badge">管理後台</span>
+      </div>
+      <div class="admin-topbar-right">
+        <a href="index.html" class="admin-icon-btn" title="查看博客">🌐</a>
+        <button class="admin-icon-btn" id="themeToggle" title="切換主題">🌙</button>
+        <button class="admin-icon-btn" id="logoutBtn" title="登出">🚪</button>
+      </div>
+    </div>
+
+    <!-- 内容区 -->
+    <div class="admin-content">
+      <!-- 统计 -->
+      <div class="admin-stats">
+        <div class="admin-stat-card">
+          <span class="admin-stat-num" id="statTotal">0</span>
+          <span class="admin-stat-label">全部文章</span>
+        </div>
+        <div class="admin-stat-card">
+          <span class="admin-stat-num" id="statLocal">0</span>
+          <span class="admin-stat-label">後台創建</span>
+        </div>
+        <div class="admin-stat-card">
+          <span class="admin-stat-num" id="statTags">0</span>
+          <span class="admin-stat-label">標籤數</span>
+        </div>
+      </div>
+
+      <!-- 操作栏 -->
+      <div class="admin-toolbar">
+        <div class="admin-toolbar-left">
+          <h2 class="admin-section-title">文章管理</h2>
+          <input type="text" class="admin-search" id="searchInput" placeholder="搜索文章標題…">
+        </div>
+        <div class="admin-toolbar-right">
+          <button class="admin-btn admin-btn-gold" id="importBtn">📥 導入</button>
+          <button class="admin-btn admin-btn-gold" id="exportBtn">📤 導出</button>
+          <button class="admin-btn admin-btn-primary" id="newPostBtn">✚ 新建文章</button>
+        </div>
+      </div>
+
+      <!-- 文章表格 -->
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>標題</th>
+              <th>日期</th>
+              <th>標籤</th>
+              <th>來源</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="postTableBody">
+          </tbody>
+        </table>
+      </div>
+
+      <p style="margin-top:1rem;font-size:0.8rem;color:var(--ink-faded);line-height:1.8;">
+        💡 「後台創建」的文章保存在瀏覽器本地，建議定期「導出」備份。<br>
+        「預設」文章來自 config.js，可在編輯後導出為本地文件覆蓋。
+      </p>
+    </div>
+  </div>
+
+  <!-- ===== 文章編輯器 ===== -->
+  <div class="editor-overlay" id="editorOverlay">
+    <div class="editor-header">
+      <span class="editor-title" id="editorTitle">新建文章</span>
+      <div class="editor-actions">
+        <button class="admin-btn admin-btn-sm" id="editorCancel">取消</button>
+        <button class="admin-btn admin-btn-primary admin-btn-sm" id="editorSave">💾 保存</button>
+      </div>
+    </div>
+    <div class="editor-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">文章標題 <span class="required">*</span></label>
+          <input type="text" class="form-input" id="editTitle" placeholder="請輸入標題">
+        </div>
+        <div class="form-group">
+          <label class="form-label">發佈日期 <span class="required">*</span></label>
+          <input type="date" class="form-input" id="editDate">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">標籤分類</label>
+        <div class="tag-input-container" id="tagInputContainer">
+          <input type="text" class="tag-input-field" id="tagInputField" placeholder="輸入標籤後按 Enter">
+        </div>
+        <div class="tag-suggestions" id="tagSuggestions"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">文章摘要</label>
+        <textarea class="form-textarea" id="editExcerpt" rows="2" placeholder="一句話概括文章內容…"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">正文（Markdown） <span class="required">*</span></label>
+        <div class="md-editor-wrap">
+          <div class="md-editor-pane">
+            <span class="md-editor-label">編輯</span>
+            <textarea class="md-textarea" id="editContent" placeholder="# 在此輸入 Markdown 正文…"></textarea>
+          </div>
+          <div class="md-editor-pane">
+            <span class="md-editor-label">預覽</span>
+            <div class="md-preview markdown-body" id="mdPreview"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 確認對話框 ===== -->
+  <div class="confirm-overlay" id="confirmOverlay">
+    <div class="confirm-dialog">
+      <div class="confirm-icon" id="confirmIcon">⚠️</div>
+      <h3 class="confirm-title" id="confirmTitle">確認操作</h3>
+      <p class="confirm-msg" id="confirmMsg">確定要執行此操作嗎？</p>
+      <div class="confirm-actions">
+        <button class="admin-btn admin-btn-sm" id="confirmCancel">取消</button>
+        <button class="admin-btn admin-btn-danger admin-btn-sm" id="confirmOk">確認</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Toast ===== -->
+  <div class="admin-toast" id="toast"></div>
+
+  <!-- 隐藏的文件导入 -->
+  <input type="file" id="importFileInput" accept=".json" style="display:none">
+
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

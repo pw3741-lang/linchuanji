@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="林川集 — 个人文字记录，以古代文人之笔，书今人之思。">
+  <meta name="author" content="林川">
+  <title>林川集 — 文字记录</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%239c2d2d'/%3E%3Ctext x='16' y='24' font-size='20' text-anchor='middle' fill='%23f6f1e4' font-family='serif'%3E林%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600;700&family=ZCOOL+XiaoWei&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="top-ornament"></div>
+
+  <!-- 导航栏 -->
+  <nav class="navbar">
+    <div class="navbar-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-seal">林</span>
+        <span>
+          <span class="brand-name">林川集</span>
+          <br>
+          <span class="brand-sub">LIN CHUAN JI</span>
+        </span>
+      </a>
+      <ul class="nav-links" id="navLinks">
+        <li><a href="index.html" class="nav-link active">文章</a></li>
+        <li><a href="about.html" class="nav-link">关于</a></li>
+        <li><a href="admin.html" class="nav-link">管理</a></li>
+        <li><button class="theme-toggle" id="themeToggle" aria-label="切换主题">🌙</button></li>
+      </ul>
+      <button class="menu-toggle" id="menuToggle" aria-label="菜单">☰</button>
+    </div>
+  </nav>
+
+  <!-- 主内容 -->
+  <main class="main-content" id="app">
+    <!-- 首页 Hero -->
+    <section class="hero fade-in">
+      <h1 class="hero-title">林川集</h1>
+      <p class="hero-subtitle">山高水长 · 字以载道</p>
+      <div class="hero-seal">文字記錄</div>
+    </section>
+
+    <!-- 水墨分隔线 -->
+    <div class="ink-divider">
+      <span class="ink-divider-icon">❖</span>
+    </div>
+
+    <!-- 文章列表区 -->
+    <h2 class="section-title">
+      文章列表
+      <span class="section-title-deco">Articles</span>
+    </h2>
+
+    <!-- 标签筛选 -->
+    <div class="tag-filter" id="tagFilter"></div>
+
+    <!-- 文章列表 -->
+    <div class="article-list fade-in-stagger" id="articleList">
+      <div class="loading">
+        <div class="loading-seal"></div>
+        <p>正在研墨展卷……</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- 页脚 -->
+  <footer class="footer">
+    <p>
+      <span class="footer-seal">林</span>
+      林川集 · 个人文字记录
+    </p>
+    <p class="footer-text">
+      以古人之笔墨，抒今人之心怀<br>
+      <a href="about.html" class="footer-link">关于</a> · 
+      <span id="footerYear"></span>
+    </p>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
