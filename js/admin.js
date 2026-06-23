@@ -10,6 +10,7 @@
   var AUTH_KEY = "linchuan-admin-auth";
   var PASSWORD_KEY = "linchuan-admin-password";
   var DEFAULT_PASSWORD = "linchuan"; // 默认密码，可在后台修改
+  var TAG_OVERRIDES_KEY = "linchuan-tag-overrides"; // 标签覆盖记录
 
   /* ===== DOM 引用 ===== */
   var loginOverlay = document.getElementById("loginOverlay");
@@ -25,6 +26,9 @@
   var exportBtn = document.getElementById("exportBtn");
   var importBtn = document.getElementById("importBtn");
   var importFileInput = document.getElementById("importFileInput");
+  var tagGrid = document.getElementById("tagGrid");
+  var newTagInput = document.getElementById("newTagInput");
+  var addTagBtn = document.getElementById("addTagBtn");
 
   // 编辑器
   var editorOverlay = document.getElementById("editorOverlay");
@@ -143,12 +147,316 @@
     var tagSet = {};
     getAllPosts().forEach(function (post) {
       (post.tags || []).forEach(function (tag) {
-        tagSet[tag] = (tagSet[tag] || 0) + 1;
+        var resolved = resolveTagName(tag);
+        tagSet[resolved] = (tagSet[resolved] || 0) + 1;
       });
+    });
+    // 加入独立标签
+    getTagOverrides().standalone.forEach(function (tag) {
+      if (!tagSet[tag]) tagSet[tag] = 0;
     });
     return Object.keys(tagSet).sort(function (a, b) {
       return tagSet[b] - tagSet[a];
     });
+  }
+
+  /* ===== 标签覆盖记录 ===== */
+  function getTagOverrides() {
+    try {
+      var raw = localStorage.getItem(TAG_OVERRIDES_KEY);
+      return raw ? JSON.parse(raw) : { renames: {}, deleted: [], standalone: [] };
+    } catch (e) {
+      return { renames: {}, deleted: [], standalone: [] };
+    }
+  }
+
+  function saveTagOverrides(overrides) {
+    localStorage.setItem(TAG_OVERRIDES_KEY, JSON.stringify(overrides));
+  }
+
+  // 将原始标签名解析为当前显示名（应用重命名映射）
+  function resolveTagName(tag) {
+    var overrides = getTagOverrides();
+    var current = tag;
+    // 链式查找：A → B → C
+    var visited = {};
+    while (overrides.renames[current] && !visited[current]) {
+      visited[current] = true;
+      current = overrides.renames[current];
+    }
+    // 如果被删除，返回 null
+    if (overrides.deleted.indexOf(current) !== -1) return null;
+    return current;
+  }
+
+  // 检查标签是否被删除
+  function isTagDeleted(tag) {
+    var resolved = resolveTagName(tag);
+    return resolved === null;
+  }
+
+  /* ===== 标签管理：渲染 ===== */
+  function getTagStats() {
+    var stats = {};
+    getAllPosts().forEach(function (post) {
+      (post.tags || []).forEach(function (tag) {
+        var resolved = resolveTagName(tag);
+        if (resolved === null) return;
+        if (!stats[resolved]) stats[resolved] = { count: 0, posts: [] };
+        stats[resolved].count++;
+        stats[resolved].posts.push(post);
+      });
+    });
+    // 独立标签
+    getTagOverrides().standalone.forEach(function (tag) {
+      if (!stats[tag]) stats[tag] = { count: 0, posts: [] };
+    });
+    return stats;
+  }
+
+  function renderTagGrid() {
+    var stats = getTagStats();
+    var tagNames = Object.keys(stats).sort(function (a, b) {
+      return stats[b].count - stats[a].count;
+    });
+
+    if (tagNames.length === 0) {
+      tagGrid.innerHTML =
+        '<div class="admin-empty" style="grid-column:1/-1;">' +
+        '<div class="admin-empty-icon">🏷️</div>' +
+        "<p>暫無標籤，請在上方新增</p></div>";
+      return;
+    }
+
+    var html = "";
+    tagNames.forEach(function (tag) {
+      var info = stats[tag];
+      html +=
+        '<div class="tag-card" data-tag="' + escapeHtml(tag) + '">' +
+        '<div class="tag-card-row">' +
+        '<span class="tag-card-name" data-original="' + escapeHtml(tag) + '">' + escapeHtml(tag) + "</span>" +
+        '<span class="tag-card-count">' + info.count + ' 篇</span>' +
+        "</div>" +
+        '<div class="tag-card-actions">' +
+        '<button class="tag-card-btn rename-btn">✎ 重命名</button>' +
+        '<button class="tag-card-btn delete-btn">🗑 刪除</button>' +
+        "</div>" +
+        "</div>";
+    });
+
+    tagGrid.innerHTML = html;
+
+    // 绑定事件
+    tagGrid.querySelectorAll(".tag-card").forEach(function (card) {
+      var nameEl = card.querySelector(".tag-card-name");
+      var renameBtn = card.querySelector(".rename-btn");
+      var deleteBtn = card.querySelector(".delete-btn");
+
+      // 重命名
+      renameBtn.addEventListener("click", function () {
+        startRenameTag(nameEl, renameBtn);
+      });
+
+      // 双击也可重命名
+      nameEl.addEventListener("dblclick", function () {
+        startRenameTag(nameEl, renameBtn);
+      });
+
+      // 删除
+      deleteBtn.addEventListener("click", function () {
+        var tagName = nameEl.getAttribute("data-original");
+        handleDeleteTag(tagName, info ? info.count : 0);
+      });
+    });
+  }
+
+  function startRenameTag(nameEl, renameBtn) {
+    nameEl.classList.add("editing");
+    nameEl.contentEditable = "true";
+    nameEl.focus();
+    // 选中全部文字
+    var range = document.createRange();
+    range.selectNodeContents(nameEl);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+
+    renameBtn.textContent = "💾 保存";
+    renameBtn.classList.add("save-btn");
+    renameBtn.classList.remove("rename-btn");
+
+    var originalName = nameEl.getAttribute("data-original");
+
+    // 保存事件
+    var saveHandler = function () {
+      var newName = nameEl.textContent.trim();
+      if (!newName) {
+        showToast("標籤名不能為空", "error");
+        nameEl.textContent = originalName;
+      } else if (newName !== originalName) {
+        handleRenameTag(originalName, newName);
+      }
+      exitRenameMode(nameEl, renameBtn, originalName, saveHandler, keyHandler);
+    };
+
+    var keyHandler = function (e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        saveHandler();
+      } else if (e.key === "Escape") {
+        nameEl.textContent = originalName;
+        exitRenameMode(nameEl, renameBtn, originalName, saveHandler, keyHandler);
+      }
+    };
+
+    renameBtn.addEventListener("click", saveHandler);
+    nameEl.addEventListener("keydown", keyHandler);
+  }
+
+  function exitRenameMode(nameEl, renameBtn, originalName, saveHandler, keyHandler) {
+    nameEl.contentEditable = "false";
+    nameEl.classList.remove("editing");
+    nameEl.textContent = originalName;
+    nameEl.setAttribute("data-original", originalName);
+    renameBtn.textContent = "✎ 重命名";
+    renameBtn.classList.remove("save-btn");
+    renameBtn.classList.add("rename-btn");
+    renameBtn.removeEventListener("click", saveHandler);
+    nameEl.removeEventListener("keydown", keyHandler);
+  }
+
+  /* ===== 标签管理：重命名 ===== */
+  function handleRenameTag(oldName, newName) {
+    var overrides = getTagOverrides();
+
+    // 如果已有同名标签，合并
+    var allTags = getAllTags();
+    if (allTags.indexOf(newName) !== -1 && newName !== oldName) {
+      showConfirm(
+        "合併標籤",
+        "標籤「" + newName + "」已存在。確定要將「" + oldName + "」合併到「" + newName + "」嗎？",
+        "🔀",
+        function () {
+          doRenameTag(oldName, newName, true);
+        }
+      );
+      return;
+    }
+
+    doRenameTag(oldName, newName, false);
+  }
+
+  function doRenameTag(oldName, newName, isMerge) {
+    var overrides = getTagOverrides();
+
+    // 1. 更新本地文章的标签
+    var localPosts = getLocalPosts();
+    localPosts.forEach(function (post) {
+      if (post.tags) {
+        if (isMerge) {
+          // 合并：移除旧标签，如果新标签不存在则添加
+          post.tags = post.tags.filter(function (t) { return t !== oldName; });
+          if (post.tags.indexOf(newName) === -1) {
+            post.tags.push(newName);
+          }
+        } else {
+          post.tags = post.tags.map(function (t) {
+            return t === oldName ? newName : t;
+          });
+        }
+      }
+    });
+    saveLocalPosts(localPosts);
+
+    // 2. 更新独立标签
+    if (overrides.standalone.indexOf(oldName) !== -1) {
+      overrides.standalone = overrides.standalone.filter(function (t) { return t !== oldName; });
+      if (overrides.standalone.indexOf(newName) === -1) {
+        overrides.standalone.push(newName);
+      }
+    }
+
+    // 3. 记录预设文章的标签重命名映射
+    var hasPresetWithTag = POSTS.some(function (p) {
+      return (p.tags || []).indexOf(oldName) !== -1;
+    });
+    if (hasPresetWithTag) {
+      overrides.renames[oldName] = newName;
+    }
+
+    saveTagOverrides(overrides);
+    renderTagGrid();
+    renderTable();
+    renderStats();
+    showToast(isMerge ? "標籤已合併" : "標籤已重命名", "success");
+  }
+
+  /* ===== 标签管理：删除 ===== */
+  function handleDeleteTag(tagName, postCount) {
+    var msg = postCount > 0
+      ? "確定要刪除標籤「" + tagName + "」嗎？此操作會從 " + postCount + " 篇文章中移除該標籤。"
+      : "確定要刪除標籤「" + tagName + "」嗎？";
+
+    showConfirm("刪除標籤", msg, "🗑️", function () {
+      doDeleteTag(tagName);
+    });
+  }
+
+  function doDeleteTag(tagName) {
+    var overrides = getTagOverrides();
+
+    // 1. 从本地文章移除标签
+    var localPosts = getLocalPosts();
+    localPosts.forEach(function (post) {
+      if (post.tags) {
+        post.tags = post.tags.filter(function (t) { return t !== tagName; });
+      }
+    });
+    saveLocalPosts(localPosts);
+
+    // 2. 从独立标签移除
+    overrides.standalone = overrides.standalone.filter(function (t) { return t !== tagName; });
+
+    // 3. 记录预设文章标签删除
+    var hasPresetWithTag = POSTS.some(function (p) {
+      return (p.tags || []).indexOf(tagName) !== -1;
+    });
+    if (hasPresetWithTag && overrides.deleted.indexOf(tagName) === -1) {
+      overrides.deleted.push(tagName);
+    }
+
+    saveTagOverrides(overrides);
+    renderTagGrid();
+    renderTable();
+    renderStats();
+    showToast("標籤已刪除", "success");
+  }
+
+  /* ===== 标签管理：新增 ===== */
+  function handleAddTag() {
+    var tagName = newTagInput.value.trim();
+    if (!tagName) {
+      showToast("請輸入標籤名", "error");
+      newTagInput.focus();
+      return;
+    }
+
+    var allTags = getAllTags();
+    if (allTags.indexOf(tagName) !== -1) {
+      showToast("標籤「" + tagName + "」已存在", "error");
+      return;
+    }
+
+    var overrides = getTagOverrides();
+    if (overrides.standalone.indexOf(tagName) === -1) {
+      overrides.standalone.push(tagName);
+      saveTagOverrides(overrides);
+    }
+
+    newTagInput.value = "";
+    renderTagGrid();
+    renderStats();
+    showToast("標籤「" + tagName + "」已新增", "success");
   }
 
   /* ===== 登录 ===== */
@@ -173,6 +481,7 @@
     adminLayout.classList.add("show");
     renderTable();
     renderStats();
+    renderTagGrid();
   }
 
   function doLogin() {
@@ -457,6 +766,7 @@
     closeEditor();
     renderTable();
     renderStats();
+    renderTagGrid();
     showToast("文章已保存", "success");
   }
 
@@ -468,6 +778,7 @@
       saveLocalPosts(localPosts);
       renderTable();
       renderStats();
+      renderTagGrid();
       showToast("文章已刪除", "success");
     });
   }
@@ -476,9 +787,10 @@
   function exportData() {
     var localPosts = getLocalPosts();
     var data = {
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
-      posts: localPosts
+      posts: localPosts,
+      tagOverrides: getTagOverrides()
     };
 
     var json = JSON.stringify(data, null, 2);
@@ -524,8 +836,21 @@
           });
 
           saveLocalPosts(localPosts);
+
+          // 导入标签覆盖记录
+          if (data.tagOverrides) {
+            var current = getTagOverrides();
+            var merged = {
+              renames: Object.assign(current.renames, data.tagOverrides.renames || {}),
+              deleted: Array.from(new Set((current.deleted || []).concat(data.tagOverrides.deleted || []))),
+              standalone: Array.from(new Set((current.standalone || []).concat(data.tagOverrides.standalone || [])))
+            };
+            saveTagOverrides(merged);
+          }
+
           renderTable();
           renderStats();
+          renderTagGrid();
           showToast("成功導入文章", "success");
         });
       } catch (err) {
@@ -587,6 +912,12 @@
     exportBtn.addEventListener("click", exportData);
     importBtn.addEventListener("click", importData);
     importFileInput.addEventListener("change", handleImportFile);
+
+    // 标签管理
+    addTagBtn.addEventListener("click", handleAddTag);
+    newTagInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") handleAddTag();
+    });
 
     confirmOk.addEventListener("click", function () {
       if (confirmCallback) confirmCallback();

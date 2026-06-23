@@ -7,6 +7,41 @@
   "use strict";
 
   var STORAGE_KEY = "linchuan-admin-posts";
+  var TAG_OVERRIDES_KEY = "linchuan-tag-overrides";
+
+  /* ===== 标签覆盖记录（与后台同步） ===== */
+  function getTagOverrides() {
+    try {
+      var raw = localStorage.getItem(TAG_OVERRIDES_KEY);
+      return raw ? JSON.parse(raw) : { renames: {}, deleted: [], standalone: [] };
+    } catch (e) {
+      return { renames: {}, deleted: [], standalone: [] };
+    }
+  }
+
+  function resolveTagName(tag) {
+    var overrides = getTagOverrides();
+    var current = tag;
+    var visited = {};
+    while (overrides.renames[current] && !visited[current]) {
+      visited[current] = true;
+      current = overrides.renames[current];
+    }
+    if (overrides.deleted.indexOf(current) !== -1) return null;
+    return current;
+  }
+
+  // 获取文章的有效标签（应用覆盖后）
+  function getEffectiveTags(post) {
+    var result = [];
+    (post.tags || []).forEach(function (tag) {
+      var resolved = resolveTagName(tag);
+      if (resolved && result.indexOf(resolved) === -1) {
+        result.push(resolved);
+      }
+    });
+    return result;
+  }
 
   /* ===== 主题切换 ===== */
   function initTheme() {
@@ -113,9 +148,14 @@
   function getAllTags() {
     var tagSet = {};
     getAllPosts().forEach(function (post) {
-      (post.tags || []).forEach(function (tag) {
+      getEffectiveTags(post).forEach(function (tag) {
         tagSet[tag] = (tagSet[tag] || 0) + 1;
       });
+    });
+    // 加入独立标签
+    getTagOverrides().standalone.forEach(function (tag) {
+      var resolved = resolveTagName(tag);
+      if (resolved && !tagSet[resolved]) tagSet[resolved] = 0;
     });
     return Object.keys(tagSet).sort(function (a, b) {
       return tagSet[b] - tagSet[a];
@@ -130,7 +170,7 @@
     var posts = getAllPosts();
     if (filterTag && filterTag !== "all") {
       posts = posts.filter(function (p) {
-        return (p.tags || []).indexOf(filterTag) !== -1;
+        return getEffectiveTags(p).indexOf(filterTag) !== -1;
       });
     }
 
@@ -145,7 +185,7 @@
 
     var html = "";
     posts.forEach(function (post) {
-      var tagsHtml = (post.tags || [])
+      var tagsHtml = getEffectiveTags(post)
         .map(function (t) {
           return '<span class="article-card-tag">' + escapeHtml(t) + "</span>";
         })
@@ -228,7 +268,7 @@
     var nextPost = idx < allPosts.length - 1 ? allPosts[idx + 1] : null;
 
     function renderArticle(bodyHtml) {
-      var tagsHtml = (post.tags || [])
+      var tagsHtml = getEffectiveTags(post)
         .map(function (t) {
           return '<a class="post-tag" href="index.html">' + escapeHtml(t) + "</a>";
         })

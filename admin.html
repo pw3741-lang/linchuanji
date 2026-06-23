@@ -98,6 +98,22 @@
         </table>
       </div>
 
+      <!-- 标签管理区 -->
+      <div class="admin-tag-section">
+        <div class="admin-tag-header">
+          <h2 class="admin-section-title">標籤管理</h2>
+          <div class="admin-tag-add-row">
+            <input type="text" id="newTagInput" class="admin-search" placeholder="輸入新標籤名…" style="width:180px;">
+            <button class="admin-btn admin-btn-gold admin-btn-sm" id="addTagBtn">✚ 新增</button>
+          </div>
+        </div>
+        <div class="admin-tag-grid" id="tagGrid"></div>
+        <p class="admin-tag-hint">
+          💡 重命名或刪除標籤會自動更新所有相關文章。<br>
+          「預設」文章的標籤變更保存在瀏覽器覆蓋記錄中，導出數據時會包含。
+        </p>
+      </div>
+
       <p style="margin-top:1rem;font-size:0.8rem;color:var(--ink-faded);line-height:1.8;">
         💡 「後台創建」的文章保存在瀏覽器本地，建議定期「導出」備份。<br>
         「預設」文章來自 config.js，可在編輯後導出為本地文件覆蓋。
